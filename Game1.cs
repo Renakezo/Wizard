@@ -12,6 +12,9 @@ public class Game1 : Game
 {
     private readonly GraphicsDeviceManager _graphics;
     private readonly GameController _controller = new();
+    private KeyboardState _lastKeyboard;
+    private bool _windowedFullscreen;
+    private Point _windowedSize = new(1200, 700);
 
     private SpriteBatch _spriteBatch = null!;
     private Texture2D _pixel = null!;
@@ -74,15 +77,21 @@ public class Game1 : Game
     protected override void Update(GameTime gameTime)
     {
         var keyboard = Keyboard.GetState();
-        if (keyboard.IsKeyDown(Keys.Escape))
+
+        if (keyboard.IsKeyDown(Keys.F11) && !_lastKeyboard.IsKeyDown(Keys.F11))
         {
-            Exit();
+            ToggleWindowedFullscreen();
         }
 
         var dt = (float)gameTime.ElapsedGameTime.TotalSeconds;
         _animTime += dt;
 
         _controller.Update(keyboard, Mouse.GetState());
+
+        if (keyboard.IsKeyDown(Keys.Escape) && !_controller.ShowBestiary && !_controller.ShowHelpGuide)
+        {
+            Exit();
+        }
         if (_controller.PlayerDamagedThisFrame) _playerHitFlash = 0.2f;
         if (_controller.MonsterDamagedThisFrame) _monsterHitFlash = 0.2f;
         if (_controller.SpellVisualTriggeredThisFrame)
@@ -94,6 +103,7 @@ public class Game1 : Game
         _monsterHitFlash = Math.Max(0f, _monsterHitFlash - dt);
         _spellAnimTimer = Math.Max(0f, _spellAnimTimer - dt);
         if (_spellAnimTimer <= 0f) _spellVisual = SpellVisual.None;
+        _lastKeyboard = keyboard;
         base.Update(gameTime);
     }
 
@@ -107,6 +117,14 @@ public class Game1 : Game
         DrawRightPanel();
         DrawLogPanel();
         DrawStateOverlay();
+        if (_controller.ShowBestiary)
+        {
+            DrawMonsterBestiary();
+        }
+        if (_controller.ShowHelpGuide)
+        {
+            DrawHelpGuide();
+        }
 
         _spriteBatch.End();
         base.Draw(gameTime);
@@ -153,7 +171,7 @@ public class Game1 : Game
     private void DrawRightPanel()
     {
         DrawRect(new Rectangle(800, 70, 380, 400), new Color(32, 38, 48));
-        _font.Draw("ЭЛЕМЕНТЫ", new Vector2(815, 82), Color.White, 2);
+        DrawCenteredText("ЭЛЕМЕНТЫ", new Rectangle(800, 74, 380, 22), Color.White, 2);
 
         for (var i = 0; i < _controller.UnlockedElements.Count; i++)
         {
@@ -164,14 +182,14 @@ public class Game1 : Game
             _font.Draw(GameController.ToRu(element), new Vector2(x + 40, y + 8), Color.White, 1);
         }
 
-        _font.Draw("ЗАКЛИНАНИЯ", new Vector2(815, 255), Color.White, 2);
+        DrawCenteredText("ЗАКЛИНАНИЯ", new Rectangle(800, 247, 380, 22), Color.White, 2);
         for (var i = 0; i < _controller.Spellbook.Count; i++)
         {
             var row = GameController.SpellSelectionRowRectRightPanel(i);
             var selected = _controller.SelectedSpellIndexes.Contains(i);
             DrawRect(row, selected ? new Color(98, 79, 31) : new Color(60, 64, 79));
             var spell = _controller.Spellbook[i];
-            _font.Draw($"{i + 1}. {spell.Name} MP {spell.MpCost}", new Vector2(row.X + 6, row.Y + 6), Color.White, 1);
+            DrawFittedText($"{i + 1}. {spell.Name} MP {spell.MpCost}", new Rectangle(row.X + 6, row.Y + 4, row.Width - 12, row.Height - 4), Color.White, 1);
         }
 
         _font.Draw("B - КУПИТЬ ЗЕЛЬЕ (12)", new Vector2(815, 452), Color.LightGreen, 1);
@@ -184,14 +202,14 @@ public class Game1 : Game
         _font.Draw("ЖУРНАЛ БОЯ", new Vector2(30, 500), Color.White, 2);
         for (var i = 0; i < _controller.BattleLog.Count; i++)
         {
-            _font.Draw($"- {_controller.BattleLog[i]}", new Vector2(30, 530 + i * 18), Color.LightGray, 1);
+            DrawFittedText($"- {_controller.BattleLog[i]}", new Rectangle(30, 530 + i * 18, 1120, 16), Color.LightGray, 1);
         }
 
         if (_controller.State == GameState.Battle)
         {
             _font.Draw("В БОЮ: 1-9/NUM1-9 ЗАКЛИНАНИЯ, D - ЗАЩИТА, H - HP, M - MP", new Vector2(290, 500), Color.LightBlue, 1);
         }
-        _font.Draw("DEV: F5 - HP, F6 - MP", new Vector2(860, 518), Color.Orange, 1);
+        DrawFittedText("DEV: F5-HP F6-MP | I-ИНСТРУКЦИЯ | TAB-СПРАВОЧНИК | F11-ФУЛЛСКРИН", new Rectangle(420, 518, 740, 16), Color.Orange, 1);
     }
 
     private void DrawStateOverlay()
@@ -310,23 +328,154 @@ public class Game1 : Game
     private void DrawSpellSelectionOverlay()
     {
         DrawRect(new Rectangle(180, 110, 840, 430), new Color(15, 18, 28, 220));
-        _font.Draw("ВЫБОР ЗАКЛИНАНИЙ (ДО 5)", new Vector2(215, 140), Color.White, 2);
-        _font.Draw("ЛКМ ПО СТРОКЕ - ВЫБРАТЬ, ЛКМ НАЧАТЬ БОЙ", new Vector2(215, 172), Color.LightBlue, 1);
-        _font.Draw("1-9/NUM1-9 ИЛИ ENTER/SPACE - КАК РАНЬШЕ", new Vector2(215, 188), Color.LightGray, 1);
+        DrawCenteredText("ВЫБОР ЗАКЛИНАНИЙ (ДО 5)", new Rectangle(180, 136, 840, 24), Color.White, 2);
+        DrawCenteredText("ЛКМ ПО СТРОКЕ - ВЫБРАТЬ, ЛКМ НАЧАТЬ БОЙ", new Rectangle(180, 168, 840, 18), Color.LightBlue, 1);
+        DrawCenteredText("1-9/NUM1-9 ИЛИ ENTER/SPACE - КАК РАНЬШЕ", new Rectangle(180, 184, 840, 18), Color.LightGray, 1);
 
         for (var i = 0; i < _controller.Spellbook.Count; i++)
         {
             var row = GameController.SpellSelectionRowRectOverlay(i);
             var selected = _controller.SelectedSpellIndexes.Contains(i);
             DrawRect(row, selected ? new Color(90, 80, 30) : new Color(42, 48, 60));
-            var mark = selected ? "[X]" : "[ ]";
+            DrawSelectionCheckbox(new Rectangle(row.X + 10, row.Y + 6, 16, 16), selected);
             var spell = _controller.Spellbook[i];
-            _font.Draw($"{mark} {i + 1}. {spell.Name}   MP {spell.MpCost}", new Vector2(230, row.Y + 6), Color.White, 1);
+            DrawFittedText($"{i + 1}. {spell.Name} MP {spell.MpCost}", new Rectangle(row.X + 34, row.Y + 4, row.Width - 40, row.Height - 4), Color.White, 1);
         }
 
         var start = GameController.SpellSelectionStartBattleButton;
         DrawRect(start, new Color(50, 90, 60));
-        _font.Draw("НАЧАТЬ БОЙ (ЛКМ / ENTER)", new Vector2(start.X + 200, start.Y + 14), Color.White, 1);
+        DrawCenteredText("НАЧАТЬ БОЙ (ЛКМ / ENTER)", start, Color.White, 1);
+    }
+
+    private void DrawCenteredText(string text, Rectangle rect, Color color, int scale)
+    {
+        var size = _font.Measure(text, scale);
+        var x = rect.X + Math.Max(0, (rect.Width - size.X) / 2);
+        var y = rect.Y + Math.Max(0, (rect.Height - size.Y) / 2);
+        _font.Draw(text, new Vector2(x, y), color, scale);
+    }
+
+    private void DrawFittedText(string text, Rectangle rect, Color color, int scale)
+    {
+        var normalized = text;
+        while (normalized.Length > 1 && _font.Measure(normalized, scale).X > rect.Width)
+        {
+            normalized = normalized[..^1];
+        }
+
+        if (normalized.Length < text.Length && normalized.Length > 3)
+        {
+            normalized = normalized[..^3] + "...";
+        }
+
+        _font.Draw(normalized, new Vector2(rect.X, rect.Y), color, scale);
+    }
+
+    private void DrawSelectionCheckbox(Rectangle rect, bool selected)
+    {
+        DrawRect(rect, new Color(55, 60, 72));
+        if (selected)
+        {
+            DrawRect(new Rectangle(rect.X + 3, rect.Y + 7, rect.Width - 6, 2), Color.LimeGreen);
+            DrawRect(new Rectangle(rect.X + 7, rect.Y + 3, 2, rect.Height - 6), Color.LimeGreen);
+        }
+    }
+
+    private void DrawHelpGuide()
+    {
+        DrawRect(new Rectangle(120, 40, 960, 620), new Color(12, 16, 26, 240));
+        DrawCenteredText("ИНСТРУКЦИЯ ДЛЯ НОВИЧКА", new Rectangle(120, 52, 960, 28), Color.White, 2);
+        DrawCenteredText("I ИЛИ ESC - ЗАКРЫТЬ", new Rectangle(120, 78, 960, 18), Color.LightGray, 1);
+
+        var lines = new[]
+        {
+            "ЦЕЛЬ: ПОБЕДИТЬ МОНСТРОВ, ОТКРЫТЬ ЭЛЕМЕНТЫ И ЗАКЛИНАНИЯ",
+            "ПОСЛЕ 4 БОССОВ - БЕСКОНЕЧНЫЙ РЕЖИМ",
+            "",
+            "УПРАВЛЕНИЕ:",
+            "ЛКМ - ВЫБОР ЗАКЛИНАНИЙ, 1-9 - КАСТ В БОЮ",
+            "H - ЗЕЛЬЕ HP, D - ЗАЩИТА, B/M - ПОКУПКИ",
+            "TAB - СПРАВОЧНИК МОНСТРОВ, F11 - НА ВЕСЬ ЭКРАН",
+            "",
+            "СТРАТЕГИЯ:",
+            "1. СМОТРИ СЛАБОСТЬ МОНСТРА В TAB",
+            "2. БЕРИ ЗАКЛИНАНИЯ ПО СЛАБОСТИ, НЕ ПО УСТОЙЧ.",
+            "3. СЛИЗЕНЬ: ОГОНЬ. ГОЛЕМ: ВОЗДУХ. ПРИЗРАК: ЗЕМЛЯ",
+            "4. ТЕМНЫЙ МАГ: СВЕТ, ПОТОМ АВАДА КЕДАВРА",
+            "5. ОГЛУШЕНИЕ/ТУМАН - КОГДА МАЛО HP",
+            "6. ЗЕЛЬЕ ДАЕТ ЛЕЧЕНИЕ И БЛОК УРОНА НА ХОД",
+            "7. КОПИ МОНЕТЫ: ЗЕЛЬЯ И MP СПАСАЮТ В ДЛИННОМ БОЮ",
+            "8. ПОСЛЕ ПОБЕДЫ РЕШАЙ ГОЛОВОЛОМКУ ДЛЯ НОВОГО ЭЛЕМЕНТА"
+        };
+
+        for (var i = 0; i < lines.Length; i++)
+        {
+            if (string.IsNullOrEmpty(lines[i])) continue;
+            var color = lines[i].StartsWith("СТРАТЕГИЯ") || lines[i].StartsWith("УПРАВЛЕНИЕ") || lines[i].StartsWith("ЦЕЛЬ")
+                ? Color.Gold
+                : Color.White;
+            DrawFittedText(lines[i], new Rectangle(150, 108 + i * 22, 900, 18), color, 1);
+        }
+    }
+
+    private void DrawMonsterBestiary()
+    {
+        DrawRect(new Rectangle(140, 60, 920, 580), new Color(12, 16, 26, 235));
+        DrawCenteredText("СПРАВОЧНИК МОНСТРОВ", new Rectangle(140, 72, 920, 28), Color.White, 2);
+        DrawCenteredText("TAB - ЗАКРЫТЬ", new Rectangle(140, 98, 920, 18), Color.LightGray, 1);
+        DrawCenteredText("СЛАБОСТЬ: +50% УРОНА   УСТОЙЧ.: -50% УРОНА", new Rectangle(140, 116, 920, 18), Color.Gold, 1);
+
+        for (var i = 0; i < _controller.AllMonsters.Count; i++)
+        {
+            var monster = _controller.AllMonsters[i];
+            var cardY = 148 + i * 118;
+            var card = new Rectangle(170, cardY, 860, 108);
+            var isCurrent = monster.Name == _controller.CurrentMonster.Name && _controller.State == GameState.Battle;
+            DrawRect(card, isCurrent ? new Color(55, 50, 30) : new Color(34, 40, 52));
+
+            _spriteBatch.Draw(_monsterSprites[monster.SpriteKey], new Rectangle(card.X + 12, card.Y + 22, 64, 64), Color.White);
+            DrawFittedText(monster.Name, new Rectangle(card.X + 88, card.Y + 10, card.Width - 100, 18), Color.White, 1);
+            DrawFittedText($"HP {monster.MaxHp}", new Rectangle(card.X + 88, card.Y + 28, 200, 16), Color.LightGray, 1);
+            DrawFittedText($"СЛАБОСТЬ: {GameController.ToRu(monster.Weakness)}", new Rectangle(card.X + 88, card.Y + 46, 360, 16), Color.LimeGreen, 1);
+            DrawFittedText($"УСТОЙЧ.: {GameController.ToRu(monster.Resistance)}", new Rectangle(card.X + 88, card.Y + 64, 360, 16), Color.IndianRed, 1);
+            DrawFittedText($"НАГРАДА: {GameController.ToRu(monster.RewardElement)}", new Rectangle(card.X + 88, card.Y + 82, 360, 16), Color.Gold, 1);
+
+            var spellsHint = GetRecommendedSpells(monster);
+            DrawFittedText(spellsHint, new Rectangle(card.X + 460, card.Y + 46, 390, 50), Color.LightBlue, 1);
+        }
+    }
+
+    private static string GetRecommendedSpells(Monster monster)
+    {
+        return monster.Name switch
+        {
+            "БОЛОТНЫЙ СЛИЗЕНЬ" => "ЛУЧШЕ: ПАР, МОЛНИЯ, ВЗРЫВ",
+            "КАМЕННЫЙ ГОЛЕМ" => "ЛУЧШЕ: ТУМАН, МОЛНИЯ, ПЫЛЬ",
+            "ЛЕДЯНОЙ ПРИЗРАК" => "ЛУЧШЕ: ПЫЛЬ, АННИГИЛЯЦИЯ",
+            "ТЕМНЫЙ МАГ" => "ЛУЧШЕ: АННИГИЛЯЦИЯ, АВАДА КЕДАВРА",
+            _ => "ИСПОЛЬЗУЙТЕ ЭЛЕМЕНТ СЛАБОСТИ"
+        };
+    }
+
+    private void ToggleWindowedFullscreen()
+    {
+        _windowedFullscreen = !_windowedFullscreen;
+        if (_windowedFullscreen)
+        {
+            _windowedSize = new Point(_graphics.PreferredBackBufferWidth, _graphics.PreferredBackBufferHeight);
+            var mode = GraphicsDevice.Adapter.CurrentDisplayMode;
+            Window.IsBorderless = true;
+            _graphics.PreferredBackBufferWidth = mode.Width;
+            _graphics.PreferredBackBufferHeight = mode.Height;
+        }
+        else
+        {
+            Window.IsBorderless = false;
+            _graphics.PreferredBackBufferWidth = _windowedSize.X;
+            _graphics.PreferredBackBufferHeight = _windowedSize.Y;
+        }
+
+        _graphics.ApplyChanges();
     }
 
     private Texture2D LoadTextureOrFallback(string path, Color fallback, int width, int height)

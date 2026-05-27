@@ -91,6 +91,10 @@ internal sealed record Puzzle(string Title, string Question, string Answer, Elem
             var i = alphabet.IndexOf(ch);
             return i < 0 ? ch : alphabet[(i + shift) % alphabet.Length];
         }).ToArray());
-        return new Puzzle("ШИФР ЦЕЗАРЯ", $"РАСШИФРУЙТЕ (+{shift}): {encrypted}", answer, reward);
+        return new Puzzle(
+            "ШИФР ЦЕЗАРЯ",
+            $"РАСШИФРУЙТЕ (+{shift}): {encrypted}\nАЛФАВИТ: {alphabet}",
+            answer,
+            reward);
     }
 }

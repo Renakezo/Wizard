@@ -32,6 +32,9 @@ internal sealed class GameController
     public IReadOnlyList<Spell> Spellbook => _spellbook;
     public IReadOnlyList<int> SelectedSpellIndexes => _selectedSpellIndexes;
     public Monster CurrentMonster => _monsters[_monsterIndex];
+    public IReadOnlyList<Monster> AllMonsters => _monsters;
+    public bool ShowBestiary { get; private set; }
+    public bool ShowHelpGuide { get; private set; } = true;
 
     private readonly List<string> _battleLog = new();
     private readonly List<Element> _unlockedElements = new() { Element.Water };
@@ -43,6 +46,7 @@ internal sealed class GameController
     private int _monsterStunTurns;
     private int _monsterBlindTurns;
     private int _playerTurnBlockTurns;
+    private bool _suppressMonsterDamageThisTurn;
     private bool _defenseStance;
     private bool _playerDamagedThisFrame;
     private bool _monsterDamagedThisFrame;
@@ -88,6 +92,15 @@ internal sealed class GameController
         SpellVisualTriggeredThisFrame = false;
         ActiveSpellVisual = SpellVisual.None;
         HandleDeveloperHotkeys(keyboard);
+        HandleBestiaryToggle(keyboard);
+        HandleHelpToggle(keyboard);
+
+        if (ShowBestiary || ShowHelpGuide)
+        {
+            _lastKeyboard = keyboard;
+            _lastMouse = mouse;
+            return;
+        }
 
         switch (State)
         {
@@ -182,8 +195,8 @@ internal sealed class GameController
 
     public static Rectangle SpellSelectionRowRectRightPanel(int spellIndex)
     {
-        var y = 282 + spellIndex * 24;
-        return new Rectangle(810, y, 360, 20);
+        var y = 270 + spellIndex * 24;
+        return new Rectangle(810, y, 360, 22);
     }
 
     private bool TryGetSpellRowIndexAt(Point p, out int index)
@@ -356,6 +369,14 @@ internal sealed class GameController
         if (_monsterBlindTurns > 0 && _random.NextDouble() < 0.5) { _monsterBlindTurns--; AddLog("ВРАГ ПРОМАХНУЛСЯ."); PlayerTurn = true; return; }
         if (_monsterBlindTurns > 0) _monsterBlindTurns--;
 
+        if (_suppressMonsterDamageThisTurn)
+        {
+            _suppressMonsterDamageThisTurn = false;
+            AddLog("ЗЕЛЬЕ СРАБОТАЛО: ВРАГ НЕ НАНЕС УРОН В ЭТОТ ХОД.");
+            PlayerTurn = true;
+            return;
+        }
+
         if (_defenseStance)
         {
             _defenseStance = false;
@@ -409,7 +430,7 @@ internal sealed class GameController
             AddLog($"БОНУС HP +{heal}");
         }
 
-        var droppedCoins = _random.Next(6, 15);
+        var droppedCoins = _random.Next(12, 27);
         Coins += droppedCoins;
         AddLog($"ВЫ ПОЛУЧИЛИ {droppedCoins} МОНЕТ.");
 
@@ -469,6 +490,7 @@ internal sealed class GameController
         _monsterBlindTurns = 0;
         _monsterStunTurns = 0;
         _playerTurnBlockTurns = 0;
+        _suppressMonsterDamageThisTurn = false;
         PlayerTurn = true;
     }
 
@@ -480,7 +502,10 @@ internal sealed class GameController
         Coins = 0;
         HpPotions = 1;
         EndlessModeUnlocked = false;
+        ShowHelpGuide = false;
+        ShowBestiary = false;
         _playerTurnBlockTurns = 0;
+        _suppressMonsterDamageThisTurn = false;
         _battleLog.Clear();
         _unlockedElements.Clear();
         _unlockedElements.Add(Element.Water);
@@ -525,6 +550,7 @@ internal sealed class GameController
         HpPotions--;
         PlayerHp = Math.Min(PlayerMaxHp, PlayerHp + PotionHeal);
         AddLog($"ИСПОЛЬЗОВАНО ЗЕЛЬЕ: +{PotionHeal} HP.");
+        _suppressMonsterDamageThisTurn = true;
         PlayerTurn = false;
     }
 
@@ -541,6 +567,42 @@ internal sealed class GameController
     {
         if (Pressed(keyboard, Keys.F5)) { PlayerHp = PlayerMaxHp; AddLog("DEV: HP ВОССТАНОВЛЕНО."); }
         if (Pressed(keyboard, Keys.F6)) { PlayerMp = PlayerMaxMp; AddLog("DEV: MP ВОССТАНОВЛЕНО."); }
+    }
+
+    private void HandleHelpToggle(KeyboardState keyboard)
+    {
+        if (ShowHelpGuide && Pressed(keyboard, Keys.Escape))
+        {
+            ShowHelpGuide = false;
+            return;
+        }
+
+        if (Pressed(keyboard, Keys.I))
+        {
+            ShowHelpGuide = !ShowHelpGuide;
+            if (ShowHelpGuide)
+            {
+                ShowBestiary = false;
+            }
+        }
+    }
+
+    private void HandleBestiaryToggle(KeyboardState keyboard)
+    {
+        if (ShowBestiary && Pressed(keyboard, Keys.Escape))
+        {
+            ShowBestiary = false;
+            return;
+        }
+
+        if (Pressed(keyboard, Keys.Tab))
+        {
+            ShowBestiary = !ShowBestiary;
+            if (ShowBestiary)
+            {
+                ShowHelpGuide = false;
+            }
+        }
     }
 
     private void TriggerSpellVisual(Spell spell)

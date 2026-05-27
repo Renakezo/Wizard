@@ -86,4 +86,22 @@ internal sealed class PixelFont
             x += (width + 1) * scale;
         }
     }
+
+    public Point Measure(string text, int scale)
+    {
+        var width = 0;
+        var maxHeight = 0;
+        foreach (var ch in text.ToUpperInvariant())
+        {
+            if (!Glyphs.TryGetValue(ch, out var glyph))
+            {
+                glyph = Glyphs['?'];
+            }
+
+            width += (glyph.Max(r => r.Length) + 1) * scale;
+            maxHeight = Math.Max(maxHeight, glyph.Length * scale);
+        }
+
+        return new Point(Math.Max(0, width - scale), maxHeight);
+    }
 }
